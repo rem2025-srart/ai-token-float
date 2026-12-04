@@ -1,0 +1,15 @@
+data/
+__pycache__/
+*.pyc
+
+.env
+.env.*
+venv/
+.venv/
+.idea/
+.vscode/
+desktop.ini
+Thumbs.db
+.DS_Store
+*.log
+*.err

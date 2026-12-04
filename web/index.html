@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Token 浮窗</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="is-booting">
+  <div class="resize-layer" aria-hidden="true">
+    <div class="resize-handle n" data-edge="n"></div>
+    <div class="resize-handle s" data-edge="s"></div>
+    <div class="resize-handle e" data-edge="e"></div>
+    <div class="resize-handle w" data-edge="w"></div>
+    <div class="resize-handle ne" data-edge="ne"></div>
+    <div class="resize-handle nw" data-edge="nw"></div>
+    <div class="resize-handle se" data-edge="se"></div>
+    <div class="resize-handle sw" data-edge="sw"></div>
+  </div>
+  <main class="panel">
+    <div id="boot" class="boot" role="status" aria-live="polite">
+      <div class="boot-orb" aria-hidden="true"></div>
+      <div class="boot-title">正在读取今天的用量</div>
+      <div class="boot-note">包含打开浮窗前已经用掉的部分</div>
+    </div>
+    <header class="titlebar">
+      <div class="date-row">
+        <button id="btn-month" class="month-link" type="button">近一月</button>
+        <div id="date" class="date pywebview-drag-region">正在读取…</div>
+      </div>
+      <div class="headline">
+        <div class="pywebview-drag-region">
+          <div id="total-label" class="total-label">今日 Cursor</div>
+          <div id="total" class="total-num">0</div>
+        </div>
+        <div class="subline-row">
+          <span id="subline" class="subline pywebview-drag-region">正在读取…</span>
+          <button id="back-today" class="back" type="button" hidden>回到今天</button>
+        </div>
+      </div>
+      <div class="btns">
+        <button id="btn-collapse" class="icon-btn" type="button" title="收起" aria-label="收起">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M6.2 3.2 3 8l3.2 4.8M13 3.2 9.8 8 13 12.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="btn-accounts" class="icon-btn" type="button" title="账号" aria-label="账号">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="6.2" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M3.4 12.2c.6-1.8 2-2.7 3.6-2.7s3 .9 3.6 2.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M11.2 6.2h2.6M12.5 4.9v2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-add" class="icon-btn" type="button" title="记一笔" aria-label="记一笔">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M8 3.2v9.6M3.2 8h9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-min" class="icon-btn" type="button" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M3.4 8.2h9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-close" class="icon-btn close" type="button" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="chart expanded-only">
+      <div class="history-head pywebview-drag-region">
+        <span>近 7 天</span>
+      </div>
+      <div id="cols" class="cols"></div>
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <section id="month" class="month expanded-only" hidden>
+      <div class="history-head">
+        <span id="month-title" class="pywebview-drag-region">近 30 天</span>
+        <button id="month-back" class="text-btn" type="button">返回</button>
+      </div>
+      <div id="month-sum" class="month-sum pywebview-drag-region"></div>
+      <div id="month-chart" class="month-chart">
+        <svg id="month-svg" role="img" aria-label="近 30 天 Cursor 用量折线"></svg>
+        <div id="month-tip" class="month-tip" hidden></div>
+      </div>
+      <p id="month-note" class="month-note"></p>
+    </section>
+
+    <section id="meters" class="meters expanded-only"></section>
+    <section id="projects" class="projects expanded-only"></section>
+
+    <svg id="spark" viewBox="0 0 280 42" hidden></svg>
+
+    <section class="mini pywebview-drag-region" id="mini">
+      <div class="mini-kicker">今日</div>
+      <div id="mini-total" class="mini-total">0</div>
+      <div id="mini-note" class="mini-note"></div>
+      <div id="mini-bars" class="mini-bars"></div>
+    </section>
+
+    <div id="sheet" class="sheet" hidden>
+      <form id="form" class="sheet-card">
+        <div class="sheet-title">记一笔</div>
+        <p id="sheet-hint" class="sheet-hint"></p>
+
+        <label for="platform">平台</label>
+        <select id="platform"></select>
+
+        <div class="seg">
+          <button type="button" id="mode-add" class="on">追加到今天</button>
+          <button type="button" id="mode-set">改今日总量</button>
+        </div>
+
+        <label for="amount">Token 数量</label>
+        <input id="amount" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="例如 12000" maxlength="12" />
+
+        <div class="form-actions">
+          <button type="submit" class="primary" id="save">保存</button>
+          <button type="button" class="ghost" id="cancel">取消</button>
+        </div>
+
+        <div class="form-split"></div>
+        <label for="new-name">自定义平台</label>
+        <div class="inline">
+          <input id="new-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="新平台名称" />
+          <button type="button" id="add-platform">添加</button>
+        </div>
+        <button type="button" class="danger-link" id="remove-platform">移除当前平台</button>
+        <p id="form-error" class="form-error"></p>
+      </form>
+    </div>
+
+    <div id="accounts" class="sheet" hidden>
+      <div class="sheet-card">
+        <div class="sheet-title">账号</div>
+        <p class="sheet-hint">密钥只存在本机 data/accounts.json。启动后同步一次，之后每 10 分钟一次。</p>
+        <div id="account-list"></div>
+        <div class="form-actions">
+          <button type="button" class="primary" id="sync-all">全部同步</button>
+          <button type="button" class="ghost" id="accounts-close">关闭</button>
+        </div>
+        <p id="accounts-error" class="form-error"></p>
+      </div>
+    </div>
+  </main>
+  <script src="usage_view.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
