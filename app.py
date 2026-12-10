@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WEB_INDEX = ROOT / "web" / "index.html"
 LOG_PATH = ROOT / "data" / "startup.log"
+ICON_PATH = ROOT / "assets" / "app.ico"
+APP_ID = "Srart.AITokenFloat"
 
 EXPANDED_W = 312
 COLLAPSED_W = 116
@@ -263,6 +265,49 @@ def _user32(name, restype, *argtypes):
     return ctypes.WINFUNCTYPE(restype, *argtypes)((name, ctypes.windll.user32))
 
 
+def _set_app_id() -> None:
+    """让任务栏把这个窗口当成独立程序，而不是 pythonw。"""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except Exception:
+        pass
+
+
+def _apply_window_icon() -> None:
+    if not ICON_PATH.exists():
+        return
+    find = _user32("FindWindowW", ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p)
+    hwnd = find(None, "AI Token 浮窗")
+    if not hwnd:
+        return
+    load = _user32(
+        "LoadImageW",
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_wchar_p,
+        ctypes.c_uint,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint,
+    )
+    big = load(None, str(ICON_PATH), 1, 32, 32, 0x00000010)
+    small = load(None, str(ICON_PATH), 1, 16, 16, 0x00000010)
+    if not big and not small:
+        return
+    send = _user32(
+        "SendMessageW",
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+    )
+    if big:
+        send(hwnd, 0x0080, 1, big)
+    if small:
+        send(hwnd, 0x0080, 0, small)
+
+
 def _set_window_pos(hwnd, insert_after, flags):
     set_pos = _user32(
         "SetWindowPos",
@@ -286,6 +331,7 @@ class Api:
         self._store = store
         self._service = service
         self._win = None
+        self._panel = None
         self._collapsed = False
         self._placing = False
         self._anchor = (0, 0)
@@ -325,8 +371,40 @@ class Api:
         return self._guard(lambda: self._store.get_history(days))
 
     def get_month(self):
-        """向 Cursor 补齐近 30 天，再把按天记录交给月视图。"""
+        """向 Cursor 补齐近 30 天，交给面板上的折线。"""
         return self._guard(self._service.pull_month)
+
+    def open_panel(self):
+        """打开电脑上的宽窗口。已经开着就把它带到前面。"""
+        def run():
+            existing = self._panel
+            if existing is not None:
+                try:
+                    existing.show()
+                    return {"ok": True}
+                except Exception:
+                    self._panel = None
+            page = ROOT / "web" / "panel.html"
+            panel = webview.create_window(
+                "AI Token",
+                page.resolve().as_uri(),
+                js_api=self,
+                width=880,
+                height=520,
+                resizable=True,
+                min_size=(720, 420),
+                background_color="#10131c",
+            )
+
+            def forget():
+                if self._panel is panel:
+                    self._panel = None
+
+            panel.events.closed += forget
+            self._panel = panel
+            return {"ok": True}
+
+        return self._guard(run)
 
     def add_tokens(self, platform, amount):
         return self._guard(lambda: self._finish(self._store.add_tokens(platform, amount)))
@@ -597,6 +675,7 @@ def _write_log(text: str) -> None:
 
 
 def run() -> None:
+    _set_app_id()
     if not WEB_INDEX.exists():
         raise FileNotFoundError(f"找不到界面文件：{WEB_INDEX}")
     lock = acquire_instance_lock()
@@ -652,7 +731,9 @@ def run() -> None:
     def keep_state_on_restore():
         api._minimized = False
         api._pin_top()
+        _apply_window_icon()
 
+    window.events.shown += _apply_window_icon
     window.events.moved += remember_move
     window.events.resized += remember_size
     window.events.restored += keep_state_on_restore

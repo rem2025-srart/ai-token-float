@@ -74,7 +74,6 @@ body.is-collapsed.is-booting .boot {
 
 body.is-booting .headline,
 body.is-booting .chart,
-body.is-booting .month,
 body.is-booting .meters,
 body.is-booting .projects,
 body.is-booting .mini,
@@ -131,7 +130,7 @@ body.is-booting #spark {
   min-width: 0;
 }
 
-.month-link {
+.panel-link {
   flex: none;
   min-height: 36px;
   border: 0;
@@ -145,9 +144,9 @@ body.is-booting #spark {
   line-height: 1.1;
 }
 
-.month-link:hover { background: rgba(192, 132, 252, 0.4); }
+.panel-link:hover { background: rgba(192, 132, 252, 0.4); }
 
-.month-link:disabled { opacity: 0.55; }
+.panel-link:disabled { opacity: 0.55; }
 
 .headline { flex: 1; min-width: 0; }
 
@@ -211,6 +210,44 @@ body.is-booting #spark {
   -webkit-box-orient: vertical;
 }
 
+.subline.alert {
+  flex: 0 1 auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(245, 196, 81, 0.55), 0 0 14px rgba(245, 196, 81, 0.22);
+  color: #ffe7a3;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.subline.alert::before,
+.mini-note.alert::before,
+.empty.alert::before {
+  content: "!";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f5c518;
+  color: #2b2204;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 10px rgba(245, 197, 24, 0.75);
+}
+
 .back {
   flex: none;
   border: 0;
@@ -248,7 +285,7 @@ body.is-booting #spark {
 }
 
 .icon-btn:focus-visible,
-.month-link:focus-visible,
+.panel-link:focus-visible,
 .back:focus-visible,
 .primary:focus-visible,
 .ghost:focus-visible,
@@ -701,7 +738,7 @@ body.is-compact .val,
 body.is-compact .legend,
 body.is-compact .meter-note,
 body.is-compact .project-dir,
-body.is-compact .subline:not(.warn) {
+body.is-compact .subline:not(.warn):not(.alert) {
   display: none;
 }
 body.is-narrow .projects-meta { display: none; }
@@ -718,89 +755,6 @@ body.is-narrow .name { font-size: 9px; }
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.42);
 }
-
-.text-btn {
-  flex: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: rgba(192, 132, 252, 0.18);
-  color: #f6edff;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-
-.text-btn:hover { background: rgba(192, 132, 252, 0.32); }
-
-.text-btn:disabled { opacity: 0.55; }
-
-.month {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px 12px 12px;
-}
-
-.month-sum {
-  font-family: Bahnschrift, "Segoe UI", sans-serif;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: #f7f9ff;
-  text-shadow: 0 0 16px rgba(192, 132, 252, 0.35);
-}
-
-.month-sum span {
-  margin-left: 8px;
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: rgba(226, 234, 255, 0.58);
-  text-shadow: none;
-}
-
-.month-chart {
-  position: relative;
-  flex: 1;
-  min-height: 150px;
-}
-
-#month-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
-}
-
-.month-tip {
-  position: absolute;
-  z-index: 2;
-  max-width: calc(100% - 8px);
-  padding: 4px 7px;
-  border-radius: 8px;
-  background: rgba(12, 14, 24, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 10px;
-  line-height: 1.35;
-  color: #f4f7ff;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.month-note {
-  margin: 0;
-  min-height: 2.4em;
-  font-size: 10px;
-  line-height: 1.45;
-  color: rgba(226, 234, 255, 0.55);
-}
-
-body.is-month .chart,
-body.is-month #btn-month,
-body.is-month #meters,
-body.is-month #projects { display: none; }
 
 #spark {
   width: 100%;
@@ -838,6 +792,22 @@ body.is-month #projects { display: none; }
   text-align: center;
   color: #ffb4b4;
   white-space: normal;
+}
+
+.mini-note.alert,
+.empty.alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(245, 196, 81, 0.55), 0 0 14px rgba(245, 196, 81, 0.22);
+  color: #ffe7a3;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .mini-bars {
