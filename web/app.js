@@ -12,13 +12,6 @@ const legendEl = document.getElementById("legend");
 const metersEl = document.getElementById("meters");
 const projectsEl = document.getElementById("projects");
 const spark = document.getElementById("spark");
-const btnMonth = document.getElementById("btn-month");
-const monthEl = document.getElementById("month");
-const monthSum = document.getElementById("month-sum");
-const monthChart = document.getElementById("month-chart");
-const monthSvg = document.getElementById("month-svg");
-const monthTip = document.getElementById("month-tip");
-const monthNote = document.getElementById("month-note");
 const miniTotal = document.getElementById("mini-total");
 const miniBars = document.getElementById("mini-bars");
 const sheet = document.getElementById("sheet");
@@ -46,10 +39,6 @@ const state = {
   collapsed: false,
   mode: "add",
   ready: false,
-  month: null,
-  monthOpen: false,
-  monthNote: "",
-  monthLoading: false,
   pendingToday: false,
   bootStamp: "",
 };
@@ -82,17 +71,6 @@ function trim1(value) {
 
 function formatFull(value) {
   return Math.round(Number(value) || 0).toLocaleString("zh-CN");
-}
-
-function formatAmount(value) {
-  const n = Math.round(Number(value) || 0);
-  const sign = n < 0 ? "-" : "";
-  const abs = Math.abs(n);
-  if (abs >= 100000000) {
-    const text = (abs / 100000000).toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-    return sign + text + "亿";
-  }
-  return formatTokens(n);
 }
 
 function formatPct(part, total) {
@@ -181,6 +159,10 @@ function attentionText() {
   return "";
 }
 
+function isTimeoutNotice(text) {
+  return text === "请求超时";
+}
+
 function cursorToday() {
   const item = ((state.today && state.today.platforms) || []).find((row) => row.id === "cursor");
   return item ? item.tokens || 0 : 0;
@@ -218,7 +200,8 @@ function paintSubline() {
   const notice = attentionText();
   if (notice) {
     subline.textContent = notice;
-    subline.className = state.today.sample && !syncFailure() ? "subline sample" : "subline warn";
+    if (isTimeoutNotice(notice)) subline.className = "subline alert";
+    else subline.className = state.today.sample && !syncFailure() ? "subline sample" : "subline warn";
     return;
   }
   subline.textContent = hasModelSplit() ? "悬停色块查看模型" : "悬停柱子查看明细";
@@ -244,13 +227,16 @@ function render() {
   backToday.hidden = true;
   paintNumber(totalEl, "viewTotal", todayTokens);
   paintNumber(miniTotal, "todayTotal", todayTokens);
-  if (miniNote) miniNote.textContent = attentionText();
+  if (miniNote) {
+    const notice = attentionText();
+    miniNote.textContent = notice;
+    miniNote.classList.toggle("alert", isTimeoutNotice(notice));
+  }
   paintSubline();
   paintCursorChart();
   paintMeters();
   paintProjects();
   paintMini([{ id: "cursor", color: "#c084fc", tokens: todayTokens }]);
-  if (state.monthOpen) paintMonth();
 }
 
 function paintCursorChart() {
@@ -291,8 +277,8 @@ function paintColumns(list) {
   cols.replaceChildren();
   if (!list.length || list.every((item) => !item.total)) {
     const empty = document.createElement("div");
-    empty.className = "empty";
     const notice = attentionText();
+    empty.className = isTimeoutNotice(notice) ? "empty alert" : "empty";
     empty.textContent = notice || "还没有 Cursor 的按天 token";
     cols.appendChild(empty);
     return;
@@ -698,281 +684,6 @@ function svgEl(name, attrs) {
   return node;
 }
 
-function weekdayIndex(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).getDay();
-}
-
-function shiftDate(iso, delta) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const next = new Date(y, m - 1, d + delta);
-  const monthText = String(next.getMonth() + 1).padStart(2, "0");
-  const dayText = String(next.getDate()).padStart(2, "0");
-  return `${next.getFullYear()}-${monthText}-${dayText}`;
-}
-
-function shortMd(iso) {
-  const parts = iso.split("-");
-  return `${Number(parts[1])}/${Number(parts[2])}`;
-}
-
-function cursorMonthSeries() {
-  return ((state.month && state.month.days) || []).map((day) => {
-    const knownList = Array.isArray(day.known) ? day.known : [];
-    const known = knownList.includes("cursor");
-    const total = (day.tokens && day.tokens.cursor) || 0;
-    return { date: day.date, total: known ? total : null, known };
-  });
-}
-
-function weekendAnchor(iso, dates) {
-  const day = weekdayIndex(iso);
-  if (day === 6) return true;
-  if (day !== 0) return false;
-  return !dates.has(shiftDate(iso, -1));
-}
-
-function paintMonth() {
-  if (!monthSvg || !state.monthOpen) return;
-  const series = cursorMonthSeries();
-  const dates = new Set(series.map((item) => item.date));
-  const known = series.filter((item) => item.known);
-  const sum = known.reduce((total, item) => total + item.total, 0);
-  monthSum.replaceChildren();
-  const sumText = series.length ? formatAmount(sum) : (state.monthLoading ? "…" : "0");
-  monthSum.append(document.createTextNode(sumText));
-  if (series.length) {
-    const meta = document.createElement("span");
-    meta.textContent = known.length ? `${known.length} 天有记录` : "还没有按天记录";
-    monthSum.appendChild(meta);
-  }
-  const bits = [];
-  if (state.monthNote) bits.push(state.monthNote);
-  const missing = series.length - known.length;
-  if (series.length && missing) bits.push(`${missing} 天还没有记到，线会断开`);
-  if (series.length && !state.monthLoading) bits.push("折线是每一天，大点是周末");
-  if (monthNote) monthNote.textContent = bits.join(" · ");
-  drawMonth(series, dates);
-}
-
-function drawMonth(series, dates) {
-  monthSvg.replaceChildren();
-  if (monthTip) monthTip.hidden = true;
-  const width = Math.max(monthChart.clientWidth, 220);
-  const height = Math.max(monthChart.clientHeight, 140);
-  monthSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  const padL = 8;
-  const padR = 10;
-  const padT = 14;
-  const padB = 24;
-  const plotW = Math.max(width - padL - padR, 1);
-  const plotH = Math.max(height - padT - padB, 1);
-  const max = Math.max(...series.map((item) => (item.known ? item.total : 0)), 1);
-  const count = series.length;
-  const points = series.map((item, index) => {
-    const x = count <= 1 ? padL + plotW / 2 : padL + (index / (count - 1)) * plotW;
-    const y = item.known ? padT + (1 - item.total / max) * plotH : null;
-    const dow = weekdayIndex(item.date);
-    return {
-      ...item,
-      x,
-      y,
-      weekend: dow === 0 || dow === 6,
-      anchor: weekendAnchor(item.date, dates),
-    };
-  });
-  const baseline = padT + plotH;
-  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-  const gradient = svgEl("linearGradient", { id: "monthFill", x1: "0", y1: "0", x2: "0", y2: "1" });
-  gradient.appendChild(svgEl("stop", { offset: "0%", "stop-color": "rgba(192,132,252,0.34)" }));
-  gradient.appendChild(svgEl("stop", { offset: "100%", "stop-color": "rgba(192,132,252,0)" }));
-  defs.appendChild(gradient);
-  monthSvg.appendChild(defs);
-  monthSvg.appendChild(svgEl("line", {
-    x1: padL,
-    y1: baseline,
-    x2: width - padR,
-    y2: baseline,
-    stroke: "rgba(255,255,255,0.16)",
-    "stroke-width": "1",
-  }));
-  points.forEach((point) => {
-    if (!point.anchor) return;
-    monthSvg.appendChild(svgEl("line", {
-      x1: point.x,
-      y1: padT,
-      x2: point.x,
-      y2: baseline,
-      stroke: "rgba(255,214,160,0.16)",
-      "stroke-width": "1",
-    }));
-  });
-
-  let segment = [];
-  const flush = () => {
-    if (segment.length < 2) {
-      segment = [];
-      return;
-    }
-    const line = segment.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
-    const area = `M${segment[0].x.toFixed(1)} ${baseline} ` + segment.map((point) => `L${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ") + ` L${segment[segment.length - 1].x.toFixed(1)} ${baseline} Z`;
-    monthSvg.appendChild(svgEl("path", { d: area, fill: "url(#monthFill)" }));
-    monthSvg.appendChild(svgEl("path", {
-      d: line,
-      fill: "none",
-      stroke: "rgba(192,132,252,0.32)",
-      "stroke-width": "5",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    }));
-    monthSvg.appendChild(svgEl("path", {
-      d: line,
-      fill: "none",
-      stroke: "#e9d5ff",
-      "stroke-width": "1.7",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    }));
-    segment = [];
-  };
-  points.forEach((point) => {
-    if (point.y == null) flush();
-    else segment.push(point);
-  });
-  flush();
-
-  points.forEach((point) => {
-    if (!point.anchor) return;
-    monthSvg.appendChild(svgEl("line", {
-      x1: point.x,
-      y1: baseline,
-      x2: point.x,
-      y2: baseline + 4,
-      stroke: "rgba(255,214,160,0.9)",
-      "stroke-width": "1.4",
-    }));
-    const label = svgEl("text", {
-      x: point.x,
-      y: height - 5,
-      fill: "rgba(255,220,170,0.92)",
-      "font-size": "10",
-      "text-anchor": point.x < padL + 16 ? "start" : (point.x > width - padR - 16 ? "end" : "middle"),
-    });
-    label.textContent = shortMd(point.date);
-    monthSvg.appendChild(label);
-  });
-  points.forEach((point) => {
-    if (point.y == null) return;
-    if (point.weekend) {
-      monthSvg.appendChild(svgEl("circle", {
-        cx: point.x,
-        cy: point.y,
-        r: 7,
-        fill: "rgba(255,214,160,0.16)",
-      }));
-    }
-    monthSvg.appendChild(svgEl("circle", {
-      cx: point.x,
-      cy: point.y,
-      r: point.weekend ? 4.1 : 2,
-      fill: point.weekend ? "#ffe3a3" : (point.total ? "#f3e8ff" : "rgba(255,255,255,0.38)"),
-      stroke: point.weekend ? "rgba(255,255,255,0.92)" : "transparent",
-      "stroke-width": point.weekend ? 1.3 : 0,
-    }));
-  });
-  monthSvg.appendChild(svgEl("rect", {
-    x: padL,
-    y: padT,
-    width: plotW,
-    height: plotH,
-    fill: "transparent",
-  }));
-  monthSvg._points = points;
-  monthSvg._width = width;
-}
-
-function onMonthMove(event) {
-  const points = monthSvg._points || [];
-  if (!points.length || !monthTip || !monthChart) return;
-  const rect = monthSvg.getBoundingClientRect();
-  if (!rect.width) return;
-  const scale = (monthSvg._width || rect.width) / rect.width;
-  const px = (event.clientX - rect.left) * scale;
-  let best = points[0];
-  let bestDist = Infinity;
-  points.forEach((point) => {
-    const dist = Math.abs(point.x - px);
-    if (dist < bestDist) {
-      best = point;
-      bestDist = dist;
-    }
-  });
-  const step = points.length > 1 ? Math.abs(points[1].x - points[0].x) : 24;
-  if (bestDist > step * 0.8) {
-    monthTip.hidden = true;
-    return;
-  }
-  monthTip.textContent = best.known
-    ? `${formatDate(best.date)} · ${formatFull(best.total)} token`
-    : `${formatDate(best.date)} · 这一天还没有记录`;
-  monthTip.hidden = false;
-  const host = monthChart.getBoundingClientRect();
-  let left = event.clientX - host.left + 10;
-  const tipW = monthTip.offsetWidth || 140;
-  if (left + tipW > host.width - 4) left = event.clientX - host.left - tipW - 8;
-  monthTip.style.left = `${Math.max(4, left)}px`;
-  monthTip.style.top = `${Math.max(4, event.clientY - host.top - 30)}px`;
-}
-
-let monthTicket = 0;
-
-async function openMonth() {
-  if (state.collapsed || !monthEl) return;
-  const ticket = ++monthTicket;
-  state.monthOpen = true;
-  state.monthLoading = true;
-  state.monthNote = "正在向 Cursor 读取近 30 天…";
-  document.body.classList.add("is-month");
-  monthEl.hidden = false;
-  if (btnMonth) btnMonth.disabled = true;
-  paintMonth();
-  const api = bridge();
-  if (!api || !api.get_month) {
-    state.monthLoading = false;
-    state.monthNote = "请重新启动浮窗后再看近一月";
-    if (btnMonth) btnMonth.disabled = false;
-    paintMonth();
-    return;
-  }
-  try {
-    const res = await api.get_month();
-    if (ticket !== monthTicket) return;
-    if (!res || res.ok === false) throw new Error((res && res.error) || "读取失败");
-    state.month = res;
-    if (res.week) state.history = res.week;
-    state.monthNote = res.note || "";
-  } catch (err) {
-    if (ticket !== monthTicket) return;
-    state.monthNote = "没能读到近一个月，图上仍是本机已有记录";
-  } finally {
-    if (ticket === monthTicket) {
-      state.monthLoading = false;
-      if (btnMonth) btnMonth.disabled = false;
-      render();
-    }
-  }
-}
-
-function closeMonth() {
-  monthTicket += 1;
-  state.monthOpen = false;
-  state.monthLoading = false;
-  document.body.classList.remove("is-month");
-  if (monthEl) monthEl.hidden = true;
-  if (monthTip) monthTip.hidden = true;
-  if (btnMonth) btnMonth.disabled = false;
-}
-
 function adopt(res) {
   if (res.today) state.today = res.today;
   if (res.history) state.history = res.history;
@@ -1364,14 +1075,11 @@ async function init() {
 }
 
 document.getElementById("btn-collapse").addEventListener("click", toggleCollapse);
-if (btnMonth) btnMonth.addEventListener("click", openMonth);
-document.getElementById("month-back").addEventListener("click", closeMonth);
-if (monthSvg) {
-  monthSvg.addEventListener("pointermove", onMonthMove);
-  monthSvg.addEventListener("pointerleave", () => {
-    if (monthTip) monthTip.hidden = true;
-  });
-}
+document.getElementById("btn-panel").addEventListener("click", async () => {
+  const api = window.pywebview && window.pywebview.api;
+  if (!api || !api.open_panel) return;
+  await api.open_panel();
+});
 document.getElementById("btn-accounts").addEventListener("click", openAccounts);
 document.getElementById("btn-add").addEventListener("click", openSheet);
 document.getElementById("sync-all").addEventListener("click", () => runSync(""));
@@ -1414,11 +1122,7 @@ document.addEventListener("keydown", (event) => {
     closeSheet();
     return;
   }
-  if (!accountsSheet.hidden) {
-    closeAccounts();
-    return;
-  }
-  if (monthEl && !monthEl.hidden) closeMonth();
+  if (!accountsSheet.hidden) closeAccounts();
 });
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 spark.addEventListener("click", (event) => event.stopPropagation());
@@ -1427,9 +1131,7 @@ async function refreshQuiet() {
   const api = bridge();
   if (!api || !state.ready || saving || syncing) return;
   try {
-    const jobs = [api.get_today(), api.get_history(7)];
-    if (state.monthOpen && !state.monthLoading) jobs.push(api.get_history(30));
-    const [today, history, month] = await Promise.all(jobs);
+    const [today, history] = await Promise.all([api.get_today(), api.get_history(7)]);
     if (!today || today.ok === false || !history || history.ok === false) return;
     state.today = today;
     state.history = history;
@@ -1437,9 +1139,6 @@ async function refreshQuiet() {
       const login = cursorLogin();
       const stamp = (login && login.at) || "";
       if (stamp && stamp !== state.bootStamp) state.pendingToday = false;
-    }
-    if (month && month.ok !== false && state.month) {
-      state.month = { ...state.month, today: month.today, days: month.days };
     }
     render();
     if (!accountsSheet.hidden) paintAccounts();
@@ -1639,7 +1338,6 @@ function watchCompact() {
     const short = panel.clientHeight < 520;
     document.body.classList.toggle("is-compact", narrow || short);
     document.body.classList.toggle("is-narrow", narrow);
-    if (state.monthOpen) paintMonth();
   };
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(apply).observe(panel);

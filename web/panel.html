@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Token</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <div class="frame">
+    <header class="top">
+      <img class="mark" src="assets/app-icon.jpg" alt="" />
+      <div class="titles">
+        <div class="kicker" id="date">正在读取</div>
+        <h1>近 30 天</h1>
+      </div>
+    </header>
+    <section class="card">
+      <p id="note">折线是每一天，大点是周末</p>
+      <div class="line-wrap">
+        <svg id="line" role="img" aria-label="近 30 天 Cursor 用量"></svg>
+        <div id="tip" class="tip" hidden></div>
+      </div>
+    </section>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>
